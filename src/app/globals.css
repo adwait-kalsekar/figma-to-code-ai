@@ -112,6 +112,12 @@
   --sidebar-ring: oklch(0.556 0 0);
 }
 
+@layer components {
+  .card-glass {
+    @apply bg-white/5 dark:bg-white/5 backdrop-blur-lg border border-white/10 shadow-lg rounded-2xl;
+  }
+}
+
 @layer base {
   * {
     @apply border-border outline-ring/50;
