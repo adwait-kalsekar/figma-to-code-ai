@@ -30,6 +30,6 @@ export async function GET(req: Request) {
     const text = await r.text();
     return NextResponse.json({ error: text }, { status: r.status });
   }
-  const json = await r.json(); // { images: { [nodeId]: url } }
+  const json = await r.json();
   return NextResponse.json(json);
 }

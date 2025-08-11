@@ -1,8 +1,29 @@
+"use client";
+
 import * as React from "react";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { useForm } from "react-hook-form";
+import { useRouter } from "next/navigation";
+
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import {
+  Form,
+  FormControl,
+  FormDescription,
+  FormField,
+  FormItem,
+  FormLabel,
+  FormMessage,
+} from "@/components/ui/form";
 import { cn } from "@/lib/utils";
 import type { Item } from "@/components/figma/node-groups-list";
+import { createFigmaComponentAction } from "@/actions/figma/create-figma-component";
+import {
+  createUiComponentSchema,
+  type CreateUiComponentSchema,
+} from "@/validators/figma/create-ui-component";
 
 type FigmaFile = {
   key: string;
@@ -18,22 +39,76 @@ export function SelectionForm({
   file,
   page,
   selectedItem,
-  desiredName,
-  setDesiredName,
-  creating,
-  onCreate,
 }: {
   projectName: string;
   projectId: string;
   file: FigmaFile | null;
   page: FigmaPage | null;
   selectedItem: Item | null;
-  desiredName: string;
-  setDesiredName: (v: string) => void;
-  creating?: boolean;
-  onCreate: () => void;
 }) {
-  const disabled = !selectedItem || !desiredName.trim();
+  const router = useRouter();
+  const [lastResult, setLastResult] = React.useState<{
+    ok: boolean;
+    message: string;
+  } | null>(null);
+
+  const form = useForm<CreateUiComponentSchema>({
+    resolver: zodResolver(createUiComponentSchema),
+    defaultValues: {
+      // visible field
+      desiredName: "",
+      // context fields (populated via setValue below)
+      projectId: "",
+      projectName: "",
+      fileKey: "",
+      fileName: "",
+      pageId: "",
+      pageName: "",
+      figmaNodeId: "",
+      figmaNodeKind: "COMPONENT",
+      figmaNodeName: "",
+    },
+  });
+
+  // Keep context in RHF state (no hidden inputs needed)
+  React.useEffect(() => {
+    form.setValue("projectId", projectId ?? "");
+    form.setValue("projectName", projectName ?? "");
+    form.setValue("fileKey", file?.key ?? "");
+    form.setValue("fileName", file?.name ?? "");
+    form.setValue("pageId", page?.id ?? "");
+    form.setValue("pageName", page?.name ?? "");
+  }, [
+    projectId,
+    projectName,
+    file?.key,
+    file?.name,
+    page?.id,
+    page?.name,
+    form,
+  ]);
+
+  // Sync selected node into RHF; prefill desiredName if empty
+  React.useEffect(() => {
+    form.setValue("figmaNodeId", selectedItem?.figmaNodeId ?? "");
+    form.setValue("figmaNodeKind", selectedItem?.kind ?? "COMPONENT");
+    form.setValue("figmaNodeName", selectedItem?.name ?? "");
+    if (!form.getValues("desiredName") && selectedItem?.name) {
+      form.setValue("desiredName", selectedItem.name);
+    }
+  }, [selectedItem, form]);
+
+  async function onSubmit(values: CreateUiComponentSchema) {
+    const res = await createFigmaComponentAction(values);
+    if (res.ok) {
+      router.push(`/ui-components/${res.id}`);
+    } else {
+      setLastResult({ ok: false, message: res.error });
+    }
+  }
+
+  const desiredName = form.watch("desiredName");
+  const submitDisabled = !selectedItem || !desiredName?.trim();
 
   return (
     <section className="space-y-3">
@@ -66,42 +141,64 @@ export function SelectionForm({
               value={selectedItem?.name || "—"}
               sub={
                 selectedItem
-                  ? `${selectedItem.kind} • ${selectedItem.nodeId}`
+                  ? `${selectedItem.kind} • ${selectedItem.figmaNodeId}`
                   : ""
               }
             />
           </div>
 
-          {/* Input + create */}
-          <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-3">
-            <input
-              value={desiredName}
-              onChange={(e) => setDesiredName(e.target.value)}
-              onKeyDown={(e) => e.key === "Enter" && !disabled && onCreate()}
-              placeholder="Enter component name to create…"
-              className={cn(
-                "h-11 w-full max-w-md rounded-2xl px-4 text-sm",
-                "bg-white/5 placeholder:text-slate-400 border border-white/10",
-                "focus:outline-none focus:ring-2 focus:ring-indigo-500/50",
-              )}
-            />
-            <Button
-              variant="outline"
-              disabled={disabled || !!creating}
-              onClick={onCreate}
-              className={
-                disabled || !!creating
-                  ? "opacity-50 rounded-lg"
-                  : "rounded-lg bg-gradient-to-r from-purple-500 to-pink-500 text-white hover:opacity-90 transition-opacity shadow-md"
-              }
-            >
-              {creating ? "Creating…" : "Create"}
-            </Button>
-          </div>
+          {/* Form */}
+          <Form {...form}>
+            <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-8">
+              <FormField
+                control={form.control}
+                name="desiredName"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Desired name</FormLabel>
+                    <FormControl>
+                      <Input
+                        placeholder="Enter component name to create…"
+                        {...field}
+                      />
+                    </FormControl>
+                    <FormDescription>
+                      The name of the component to create.
+                    </FormDescription>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
 
+              <Button
+                variant="outline"
+                type="submit"
+                disabled={submitDisabled}
+                className={
+                  submitDisabled
+                    ? "opacity-50 rounded-lg"
+                    : "rounded-lg bg-gradient-to-r from-purple-500 to-pink-500 text-white hover:opacity-90 transition-opacity shadow-md"
+                }
+              >
+                Create
+              </Button>
+            </form>
+          </Form>
+
+          {/* Helper text / result */}
           {!selectedItem && (
             <p className="text-xs text-slate-400">
               Select a node from the list to enable creation.
+            </p>
+          )}
+          {lastResult && (
+            <p
+              className={cn(
+                "text-xs",
+                lastResult.ok ? "text-emerald-300" : "text-rose-300",
+              )}
+            >
+              {lastResult.message}
             </p>
           )}
         </CardContent>

@@ -32,7 +32,7 @@ export function PreviewPanel({
               <div className="truncate text-sm text-white/90">
                 <span className="font-medium">{selectedItem.name}</span>
                 <span className="ml-2 text-slate-400">
-                  ({selectedItem.nodeId})
+                  ({selectedItem.figmaNodeId})
                 </span>
               </div>
               <span className="text-xs rounded-md border border-white/10 bg-white/5 px-2 py-1 text-slate-300">

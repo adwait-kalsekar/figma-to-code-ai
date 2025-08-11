@@ -12,7 +12,7 @@ export type NodeKind =
   | "GROUP";
 
 export type Item = {
-  nodeId: string;
+  figmaNodeId: string;
   name: string;
   kind: NodeKind;
   mainComponentId?: string;
@@ -55,11 +55,11 @@ function GroupSection({
     <div className="space-y-2">
       <div className="text-xs font-medium text-slate-400">{title}</div>
       <div className="space-y-1">
-        {items.map((it) => {
-          const isSelected = selectedNodeId === it.nodeId;
+        {items.map((it, i) => {
+          const isSelected = selectedNodeId === it.figmaNodeId;
           return (
             <Button
-              key={it.nodeId}
+              key={`${i}-${it.figmaNodeId}`}
               variant={isSelected ? "default" : "outline"}
               className={cn(
                 "w-full justify-between truncate",

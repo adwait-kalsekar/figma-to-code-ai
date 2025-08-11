@@ -14,7 +14,7 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
-enum NodeKind {
+enum FigmaNodeKind {
   COMPONENT
   COMPONENT_SET
   INSTANCE
@@ -36,9 +36,9 @@ model FigmaComponent {
   pageId   String
   pageName String
 
-  nodeId   String
-  nodeKind NodeKind
-  nodeName String // original node name from Figma (selected item)
+  figmaNodeId   String
+  figmaNodeKind FigmaNodeKind
+  figmaNodeName String // original node name from Figma (selected item)
 
   // From form
   desiredName String // user-provided target name
@@ -48,10 +48,10 @@ model FigmaComponent {
   updatedAt DateTime @updatedAt
 
   // Prevent duplicate saves of the same Figma node within a file
-  @@unique([fileKey, nodeId])
+  @@unique([fileKey, figmaNodeId])
   // Helpful indexes for querying
   @@index([projectId])
   @@index([fileKey])
   @@index([pageId])
-  @@index([nodeKind])
+  @@index([figmaNodeKind])
 }

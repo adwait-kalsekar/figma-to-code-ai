@@ -16,7 +16,7 @@ type Node = {
 };
 
 type Item = {
-  nodeId: string;
+  figmaNodeId: string;
   name: string;
   kind: NodeKind;
   mainComponentId?: string;
@@ -39,8 +39,8 @@ type Groups = {
 };
 
 function pushUnique(arr: Item[], it: Item, seen: Set<string>) {
-  if (!seen.has(it.nodeId)) {
-    seen.add(it.nodeId);
+  if (!seen.has(it.figmaNodeId)) {
+    seen.add(it.figmaNodeId);
     arr.push(it);
   }
 }
@@ -54,14 +54,14 @@ function walk(
     case "COMPONENT":
       pushUnique(
         acc.components,
-        { nodeId: node.id, name: node.name, kind: "COMPONENT" },
+        { figmaNodeId: node.id, name: node.name, kind: "COMPONENT" },
         seen.components,
       );
       break;
     case "COMPONENT_SET":
       pushUnique(
         acc.componentSets,
-        { nodeId: node.id, name: node.name, kind: "COMPONENT_SET" },
+        { figmaNodeId: node.id, name: node.name, kind: "COMPONENT_SET" },
         seen.componentSets,
       );
       break;
@@ -69,7 +69,7 @@ function walk(
       pushUnique(
         acc.instances,
         {
-          nodeId: node.id,
+          figmaNodeId: node.id,
           name: node.name,
           kind: "INSTANCE",
           mainComponentId: node.componentId,
@@ -80,21 +80,21 @@ function walk(
     case "SECTION":
       pushUnique(
         acc.sections,
-        { nodeId: node.id, name: node.name, kind: "SECTION" },
+        { figmaNodeId: node.id, name: node.name, kind: "SECTION" },
         seen.sections,
       );
       break;
     case "FRAME":
       pushUnique(
         acc.frames,
-        { nodeId: node.id, name: node.name, kind: "FRAME" },
+        { figmaNodeId: node.id, name: node.name, kind: "FRAME" },
         seen.frames,
       );
       break;
     case "GROUP":
       pushUnique(
         acc.groups,
-        { nodeId: node.id, name: node.name, kind: "GROUP" },
+        { figmaNodeId: node.id, name: node.name, kind: "GROUP" },
         seen.groups,
       );
       break;
@@ -160,17 +160,17 @@ export async function GET(
     string,
     { name: string }
   >;
-  for (const [nodeId, meta] of Object.entries(compMap)) {
+  for (const [figmaNodeId, meta] of Object.entries(compMap)) {
     pushUnique(
       out.components,
-      { nodeId, name: meta.name, kind: "COMPONENT" },
+      { figmaNodeId, name: meta.name, kind: "COMPONENT" },
       seen.components,
     );
   }
-  for (const [nodeId, meta] of Object.entries(setMap)) {
+  for (const [figmaNodeId, meta] of Object.entries(setMap)) {
     pushUnique(
       out.componentSets,
-      { nodeId, name: meta.name, kind: "COMPONENT_SET" },
+      { figmaNodeId, name: meta.name, kind: "COMPONENT_SET" },
       seen.componentSets,
     );
   }

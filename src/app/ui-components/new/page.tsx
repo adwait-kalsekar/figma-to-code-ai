@@ -1,15 +1,14 @@
 "use client";
 
 import * as React from "react";
-
 import { ProjectSelector } from "@/components/figma/project-selector";
 import { FilesGrid } from "@/components/figma/files-grid";
 import { PageSelector } from "@/components/figma/page-selector";
 import { SearchBar } from "@/components/figma/search-bar";
 import {
   NodeGroupsList,
-  type Item,
-  type Groups,
+  type Item as NodeItem,
+  type NodeKind,
 } from "@/components/figma/node-groups-list";
 import { PreviewPanel } from "@/components/figma/preview-panel";
 import { SelectionForm } from "@/components/figma/selection-form";
@@ -23,22 +22,49 @@ type FigmaFile = {
 };
 type FigmaPage = { id: string; name: string };
 
+// Groups typed to use figmaNodeId (matches your SelectionForm + node-groups-list types)
+type Groups = {
+  components: NodeItem[];
+  componentSets: NodeItem[];
+  instances: NodeItem[];
+  sections: NodeItem[];
+  frames: NodeItem[];
+  groups: NodeItem[];
+};
+
+// Raw groups that might come back with nodeId; we normalize to figmaNodeId
+type RawItem = {
+  nodeId?: string;
+  figmaNodeId?: string;
+  name: string;
+  kind: NodeKind;
+  mainComponentId?: string;
+};
+type RawGroups = {
+  components?: RawItem[];
+  componentSets?: RawItem[];
+  instances?: RawItem[];
+  sections?: RawItem[];
+  frames?: RawItem[];
+  groups?: RawItem[];
+};
+
 export default function FigmaBrowserPage() {
   const [loading, setLoading] = React.useState(false);
 
   // Projects
   const [projects, setProjects] = React.useState<FigmaProject[]>([]);
-  const [projectId, setProjectId] = React.useState<string>("");
+  const [projectId, setProjectId] = React.useState("");
 
   // Files
   const [files, setFiles] = React.useState<FigmaFile[]>([]);
-  const [fileKey, setFileKey] = React.useState<string>("");
+  const [fileKey, setFileKey] = React.useState("");
 
   // Pages
   const [pages, setPages] = React.useState<FigmaPage[]>([]);
-  const [pageId, setPageId] = React.useState<string>("");
+  const [pageId, setPageId] = React.useState("");
 
-  // Grouped nodes (source) + view (filtered)
+  // Grouped nodes (source) + filtered view
   const emptyGroups: Groups = React.useMemo(
     () => ({
       components: [],
@@ -54,17 +80,13 @@ export default function FigmaBrowserPage() {
   const [viewGroups, setViewGroups] = React.useState<Groups>(emptyGroups);
 
   // Selection + preview
-  const [selectedNodeId, setSelectedNodeId] = React.useState<string>("");
-  const [selectedItem, setSelectedItem] = React.useState<Item | null>(null);
-  const [previewUrl, setPreviewUrl] = React.useState<string>("");
+  const [selectedItem, setSelectedItem] = React.useState<NodeItem | null>(null);
+  const [previewUrl, setPreviewUrl] = React.useState("");
 
   // Search (applies on click)
   const [compQuery, setCompQuery] = React.useState("");
 
-  // Form state
-  const [desiredName, setDesiredName] = React.useState("");
-  const [creating, setCreating] = React.useState(false);
-
+  // Load projects on mount
   React.useEffect(() => {
     (async () => {
       const r = await fetch(`/api/figma/projects`, { cache: "no-store" });
@@ -86,6 +108,26 @@ export default function FigmaBrowserPage() {
     [pages, pageId],
   );
 
+  function normalizeGroups(raw: RawGroups): Groups {
+    const fix = (arr?: RawItem[]) =>
+      (arr ?? [])
+        .map((i) => ({
+          figmaNodeId: i.figmaNodeId ?? i.nodeId ?? "",
+          name: i.name,
+          kind: i.kind,
+          mainComponentId: i.mainComponentId,
+        }))
+        .filter((i) => !!i.figmaNodeId) as NodeItem[];
+    return {
+      components: fix(raw.components),
+      componentSets: fix(raw.componentSets),
+      instances: fix(raw.instances),
+      sections: fix(raw.sections),
+      frames: fix(raw.frames),
+      groups: fix(raw.groups),
+    };
+  }
+
   async function loadFilesForProject(pid: string) {
     setLoading(true);
     try {
@@ -94,16 +136,15 @@ export default function FigmaBrowserPage() {
       });
       const data = await r.json();
       setFiles(data.files ?? []);
+      // reset downstream
       setFileKey("");
       setPages([]);
       setPageId("");
       setGroups(emptyGroups);
       setViewGroups(emptyGroups);
       setCompQuery("");
-      setSelectedNodeId("");
       setSelectedItem(null);
       setPreviewUrl("");
-      setDesiredName("");
     } finally {
       setLoading(false);
     }
@@ -121,10 +162,8 @@ export default function FigmaBrowserPage() {
       setGroups(emptyGroups);
       setViewGroups(emptyGroups);
       setCompQuery("");
-      setSelectedNodeId("");
       setSelectedItem(null);
       setPreviewUrl("");
-      setDesiredName("");
     } finally {
       setLoading(false);
     }
@@ -138,34 +177,30 @@ export default function FigmaBrowserPage() {
         `/api/figma/files/${encodeURIComponent(key)}/pages/${encodeURIComponent(pid)}/components`,
         { cache: "no-store" },
       );
-      const data: Groups = await r.json();
-      setGroups(data);
-      setViewGroups(data);
+      const raw = (await r.json()) as RawGroups;
+      const norm = normalizeGroups(raw);
+      setGroups(norm);
+      setViewGroups(norm);
       setCompQuery("");
-      setSelectedNodeId("");
       setSelectedItem(null);
       setPreviewUrl("");
-      setDesiredName("");
     } finally {
       setLoading(false);
     }
   }
 
-  async function previewNode(item: Item) {
+  async function previewNode(item: NodeItem) {
     setLoading(true);
     try {
       const r = await fetch(
         `/api/figma/images?fileKey=${encodeURIComponent(fileKey)}&ids=${encodeURIComponent(
-          item.nodeId,
+          item.figmaNodeId,
         )}&format=png&scale=2`,
         { cache: "no-store" },
       );
-      const data = await r.json();
-      setPreviewUrl(data.images?.[item.nodeId] ?? "");
-      setSelectedNodeId(item.nodeId);
+      const data = await r.json(); // { images: { [id]: url } }
+      setPreviewUrl(data.images?.[item.figmaNodeId] ?? "");
       setSelectedItem(item);
-      // prefill desired name with selection (editable)
-      setDesiredName(item.name);
     } finally {
       setLoading(false);
     }
@@ -177,7 +212,7 @@ export default function FigmaBrowserPage() {
       setViewGroups(groups);
       return;
     }
-    const filterList = (arr: Item[]) =>
+    const filterList = (arr: NodeItem[]) =>
       arr.filter((i) => i.name.toLowerCase().includes(q));
     setViewGroups({
       components: filterList(groups.components),
@@ -192,32 +227,6 @@ export default function FigmaBrowserPage() {
   function clearSearch() {
     setCompQuery("");
     setViewGroups(groups);
-  }
-
-  async function handleCreate() {
-    if (!selectedItem || !desiredName.trim()) return;
-    setCreating(true);
-    try {
-      // TODO: replace with your real endpoint
-      // Example payload you might POST:
-      const payload = {
-        projectId,
-        projectName: currentProjectName,
-        fileKey,
-        fileName: selectedFile?.name,
-        pageId,
-        pageName: selectedPage?.name,
-        nodeId: selectedItem.nodeId,
-        nodeKind: selectedItem.kind,
-        desiredName: desiredName.trim(),
-      };
-      // await fetch("/api/components/create", { method: "POST", body: JSON.stringify(payload) });
-
-      // For now, just log:
-      console.log("Create payload:", payload);
-    } finally {
-      setCreating(false);
-    }
   }
 
   const totalCount =
@@ -304,7 +313,7 @@ export default function FigmaBrowserPage() {
             <div className="grid gap-6 lg:grid-cols-[360px,1fr]">
               <NodeGroupsList
                 groups={viewGroups}
-                selectedNodeId={selectedNodeId}
+                selectedNodeId={selectedItem?.figmaNodeId ?? ""}
                 onSelect={previewNode}
                 totalCount={totalCount}
               />
@@ -319,20 +328,14 @@ export default function FigmaBrowserPage() {
         </section>
       )}
 
-      {/* NEW: Form section below everything */}
+      {/* Form section below everything */}
       <SelectionForm
         projectName={currentProjectName}
         projectId={projectId}
         file={selectedFile}
         page={selectedPage}
         selectedItem={selectedItem}
-        desiredName={desiredName}
-        setDesiredName={setDesiredName}
-        creating={creating}
-        onCreate={handleCreate}
       />
-
-      {loading && <div className="text-sm text-slate-400">Loading…</div>}
     </main>
   );
 }
