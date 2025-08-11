@@ -1,0 +1,57 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
+// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
+
+generator client {
+  provider = "prisma-client-js"
+  output   = "../generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum NodeKind {
+  COMPONENT
+  COMPONENT_SET
+  INSTANCE
+  SECTION
+  FRAME
+  GROUP
+}
+
+model FigmaComponent {
+  id String @id @default(cuid())
+
+  // From selection context
+  projectId   String
+  projectName String
+
+  fileKey  String
+  fileName String
+
+  pageId   String
+  pageName String
+
+  nodeId   String
+  nodeKind NodeKind
+  nodeName String // original node name from Figma (selected item)
+
+  // From form
+  desiredName String // user-provided target name
+
+  // Bookkeeping
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Prevent duplicate saves of the same Figma node within a file
+  @@unique([fileKey, nodeId])
+  // Helpful indexes for querying
+  @@index([projectId])
+  @@index([fileKey])
+  @@index([pageId])
+  @@index([nodeKind])
+}
