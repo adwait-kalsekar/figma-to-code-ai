@@ -39,10 +39,11 @@ export default async function HomePage() {
     <main className="space-y-6">
       <div className="flex items-end justify-between gap-4">
         <div>
-          <h2 className="text-xl font-semibold text-white/90">UI Components</h2>
+          <h2 className="text-xl font-semibold text-white/90">
+            All Components
+          </h2>
           <p className="text-sm text-slate-400">
-            Fetched from a Next.js route (mock API) and rendered in a glassy
-            table.
+            All components saved from Figma
           </p>
         </div>
       </div>
