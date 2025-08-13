@@ -1,11 +1,11 @@
 "use client";
 
-import { useState, useRef } from "react";
+import { useState, useRef, useTransition } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import rehypeRaw from "rehype-raw";
-import { Wand2 } from "lucide-react";
-import { Pencil, Eye } from "lucide-react";
+import { Wand2, Loader2, Pencil, Eye } from "lucide-react";
+import { useRouter } from "next/navigation";
 
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { Button } from "@/components/ui/button";
@@ -13,21 +13,30 @@ import { Separator } from "@/components/ui/separator";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 
+// ⬇️ IMPORTANT: point this to the file that contains your server actions
+import { generateDesignSpec, generateCodeSpec } from "@/actions/ai/ai-service"; // <-- change this path
+
 type EditorMode = "edit" | "preview";
 
-function EditorSection({
+export default function EditorSection({
   id,
   label,
   value,
+  activeTab,
+  figmaComponentId,
   onChange,
 }: {
   id: string;
   label: string;
   value: string;
+  activeTab: "design" | "code" | "files";
+  figmaComponentId: string;
   onChange: (v: string) => void;
 }) {
   const [mode, setMode] = useState<EditorMode>("edit");
+  const [isPending, startTransition] = useTransition();
   const ref = useRef<HTMLTextAreaElement | null>(null);
+  const router = useRouter();
 
   const insert = (snippet: string) => {
     const el = ref.current;
@@ -45,16 +54,51 @@ function EditorSection({
     });
   };
 
+  const generate = () => {
+    startTransition(async () => {
+      try {
+        if (activeTab === "design") {
+          const res = await generateDesignSpec({ figmaComponentId });
+          if (res?.markdown) onChange(res.markdown);
+          router.refresh();
+        } else if (activeTab === "code") {
+          const res = await generateCodeSpec({ figmaComponentId });
+          if (res?.markdown) onChange(res.markdown);
+          router.refresh();
+        }
+      } catch (e) {
+        console.error(e);
+      }
+    });
+  };
+
   return (
     <div className="flex h-[62vh] min-h-0 flex-col">
       <Toolbar onInsert={insert} mode={mode} onModeChange={setMode} />
       <Button
-        onClick={() => console.log("Generate")}
+        onClick={generate}
         size="lg"
-        className="gap-2 mx-10 my-4 bg-cyan-600/90 hover:bg-cyan-600 shadow-[0_0_0_1px_rgba(255,255,255,.08)]"
+        disabled={isPending || (activeTab !== "design" && activeTab !== "code")}
+        className="gap-2 mx-10 my-4 bg-cyan-600/90 hover:bg-cyan-600 shadow-[0_0_0_1px_rgba(255,255,255,.08)] text-white disabled:opacity-70"
+        aria-busy={isPending}
       >
-        <Wand2 className="size-5" />
-        Generate
+        {isPending ? (
+          <>
+            <Loader2 className="size-5 animate-spin" />
+            <span>Generating…</span>
+          </>
+        ) : (
+          <>
+            <Wand2 className="size-5" />
+            <span>
+              {activeTab === "design"
+                ? "Generate Design Spec"
+                : activeTab === "code"
+                  ? "Generate Code Spec"
+                  : "Generate"}
+            </span>
+          </>
+        )}
       </Button>
       <Separator className="bg-white/10" />
       <div className="flex-1 min-h-0 overflow-hidden">
@@ -64,6 +108,7 @@ function EditorSection({
           </Label>
           {mode === "edit" ? (
             <Textarea
+              disabled={isPending}
               id={id}
               ref={ref}
               value={value}
@@ -97,12 +142,13 @@ interface ToolbarProps {
   mode: EditorMode;
   onModeChange: (m: EditorMode) => void;
 }
+
 function Toolbar({ onInsert, mode, onModeChange }: ToolbarProps) {
   return (
     <div className="flex items-center gap-2 p-2">
       <SmallButton onClick={() => onInsert("**bold**")}>**B**</SmallButton>
       <SmallButton onClick={() => onInsert("*italic*")}>*i*</SmallButton>
-      <SmallButton onClick={() => onInsert("`code`")}>`{`code`}`</SmallButton>
+      <SmallButton onClick={() => onInsert("`code`")}>{`code`}</SmallButton>
       <SmallButton onClick={() => onInsert("\n\n## Heading\n\n")}>
         H2
       </SmallButton>
@@ -113,7 +159,7 @@ function Toolbar({ onInsert, mode, onModeChange }: ToolbarProps) {
         <ToggleGroup
           type="single"
           value={mode}
-          onValueChange={(v) => v && onModeChange(v as "edit" | "preview")}
+          onValueChange={(v) => v && onModeChange(v as EditorMode)}
           className="rounded-lg border border-white/10 bg-white/5 p-0.5"
         >
           <ToggleGroupItem
@@ -153,5 +199,3 @@ function SmallButton({
     </button>
   );
 }
-
-export default EditorSection;
