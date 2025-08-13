@@ -7,10 +7,12 @@ function FooterBar({
   onCancel,
   onSave,
   onReset,
+  isSaving,
 }: {
   onCancel: () => void;
   onSave: () => void;
   onReset: () => void;
+  isSaving: boolean;
 }) {
   return (
     <div className="bottom-0 z-10 flex items-center justify-between gap-3 p-4">
@@ -35,8 +37,9 @@ function FooterBar({
         <Button
           className="gap-2 bg-emerald-600/90 hover:bg-emerald-600"
           onClick={onSave}
+          disabled={isSaving}
         >
-          <Save className="size-4" /> Save
+          <Save className="size-4" /> {isSaving ? "Saving..." : "Save"}
         </Button>
       </div>
     </div>

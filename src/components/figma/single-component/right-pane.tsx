@@ -6,10 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { ZoomIn, ZoomOut, Maximize2, Link2 } from "lucide-react";
 
-function RightPane() {
-  const [imageUrl, setImageUrl] = useState<string>(
-    "https://figma-alpha-api.s3.us-west-2.amazonaws.com/images/c9c35939-6cde-4104-a20e-256dd7999f9d",
-  );
+function RightPane({ imageUrl }: { imageUrl: string }) {
   const [zoom, setZoom] = useState<number>(1);
 
   const clamped = (n: number) => Math.min(2, Math.max(0.5, n));

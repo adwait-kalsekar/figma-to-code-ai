@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useTransition } from "react";
 import { FileCode2, FileText, ListTree } from "lucide-react";
 
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
@@ -10,10 +10,8 @@ import FooterBar from "./footer-bar";
 import EditorSection from "./md-editor";
 import GeneratedFilesSection from "./generated-files";
 import { GenFile } from "./generated-files";
-
-const DEFAULT_DESIGN_SPEC = `# Component: Pricing Card\n\n**Goal**: A compact, dark-themed pricing card with clear CTAs.\n\n**Layout**\n- Title, price, bullet list\n- Primary CTA\n\n**States**\n- :hover elevates card\n- :focus-visible outlines CTAs\n`;
-
-const DEFAULT_CODE_SPEC = `## Tech\n- React + Tailwind + Shadcn\n- Accessible buttons and links\n\n## Props\n- title: string\n- price: string\n- features: string[]\n- onSelect: () => void\n`;
+import { FigmaComponentWithRelations } from "@/utils/figma/data-fetching";
+import { saveSpecsAction } from "@/actions/figma/save-specs";
 
 const DEFAULT_FILES: GenFile[] = [
   { name: "PricingCard.tsx", path: "components/PricingCard.tsx", sizeKB: 4 },
@@ -21,26 +19,50 @@ const DEFAULT_FILES: GenFile[] = [
   { name: "index.ts", path: "components/index.ts", sizeKB: 1 },
 ];
 
-function LeftPane() {
+function LeftPane({
+  figmaComponent,
+}: {
+  figmaComponent: FigmaComponentWithRelations;
+}) {
   const [activeTab, setActiveTab] = useState<string>("design");
-  const [designSpec, setDesignSpec] = useState<string>(DEFAULT_DESIGN_SPEC);
-  const [codeSpec, setCodeSpec] = useState<string>(DEFAULT_CODE_SPEC);
+  const [designSpec, setDesignSpec] = useState<string>(
+    figmaComponent.designSpec?.markdown || "",
+  );
+  const [codeSpec, setCodeSpec] = useState<string>(
+    figmaComponent.codeSpec?.markdown || "",
+  );
   const [generatedFiles, setGeneratedFiles] =
     useState<GenFile[]>(DEFAULT_FILES);
 
+  const [isSaving, startTransition] = useTransition();
+
   const onCancel = () => {
-    setDesignSpec("");
-    setCodeSpec("");
+    setDesignSpec(figmaComponent.designSpec?.markdown || "");
+    setCodeSpec(figmaComponent.codeSpec?.markdown || "");
   };
 
   const onSave = () => {
-    // Wire up to persistence later
-    console.log({ designSpec, codeSpec, generatedFiles });
+    startTransition(async () => {
+      const res = await saveSpecsAction({
+        componentId: figmaComponent.id,
+        designMarkdown: designSpec,
+        codeMarkdown: codeSpec,
+      });
+      if (!res.ok) {
+        alert(res.error);
+        console.error(res.error);
+        // optional: toast error
+      } else {
+        // optional: toast success
+        alert("Saved");
+        console.log("Saved", res.id);
+      }
+    });
   };
 
   const onReset = () => {
-    setDesignSpec(DEFAULT_DESIGN_SPEC);
-    setCodeSpec(DEFAULT_CODE_SPEC);
+    setDesignSpec("");
+    setCodeSpec("");
     setGeneratedFiles(DEFAULT_FILES);
   };
 
@@ -95,7 +117,12 @@ function LeftPane() {
 
         <Separator className="bg-white/10" />
 
-        <FooterBar onCancel={onCancel} onSave={onSave} onReset={onReset} />
+        <FooterBar
+          onCancel={onCancel}
+          onSave={onSave}
+          onReset={onReset}
+          isSaving={isSaving}
+        />
       </CardContent>
     </Card>
   );
