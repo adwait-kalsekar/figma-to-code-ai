@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { prisma } from "@/lib/prisma";
-import { Prisma } from "../../../generated/prisma";
+import { FigmaComponent, Prisma } from "../../../generated/prisma";
 
 const FIGMA_API = "https://api.figma.com/v1";
 
@@ -19,6 +19,18 @@ export type FigmaComponentWithRelations = Prisma.FigmaComponentGetPayload<{
     };
   };
 }>;
+
+export type FigmaNodesResponse = {
+  nodes: Record<
+    string,
+    {
+      document: any;
+      components?: Record<string, any>;
+      styles?: Record<string, any>;
+      schemaVersion: number;
+    }
+  >;
+};
 
 const fetchFigmaComponent = async (
   componentId: string,
@@ -41,16 +53,8 @@ const fetchFigmaComponent = async (
   });
 };
 
-export type FigmaNodesResponse = {
-  nodes: Record<
-    string,
-    {
-      document: any;
-      components?: Record<string, any>;
-      styles?: Record<string, any>;
-      schemaVersion: number;
-    }
-  >;
+const fetchAllFigmaComponents = async (): Promise<FigmaComponent[]> => {
+  return prisma.figmaComponent.findMany();
 };
 
 // URL node-ids use hyphens; REST API wants colons. Convert both ways.
@@ -124,4 +128,4 @@ async function getFigmaNodeAndUrl(opts: {
   return { apiNodeId, node, imageUrl, appUrl, raw };
 }
 
-export { fetchFigmaComponent, getFigmaNodeAndUrl };
+export { fetchFigmaComponent, fetchAllFigmaComponents, getFigmaNodeAndUrl };

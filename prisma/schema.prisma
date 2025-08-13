@@ -51,6 +51,8 @@ model FigmaComponent {
   // From form
   desiredName String // user-provided target name
 
+  published Boolean @default(false)
+
   // One-to-one specs (optional)
   designSpec   DesignSpec? @relation(fields: [designSpecId], references: [id])
   designSpecId String?     @unique
