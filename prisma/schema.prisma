@@ -43,7 +43,10 @@ model FigmaComponent {
 
   figmaNodeId   String
   figmaNodeKind FigmaNodeKind
-  figmaNodeName String // original node name from Figma (selected item)
+  figmaNodeName String
+
+  figmaComponentUrl  String
+  figmaComponentJson String
 
   // From form
   desiredName String // user-provided target name
